@@ -1,0 +1,370 @@
+/* =========================================================
+   CSS地球儀
+   地球は「緯度ごとに切った横長の帯」を積み重ねて描いている。
+   それぞれの帯の背景（世界地図）を横に流すと、回っているように見える。
+   ……見えるだけ。本当は平らな地図がスライドしているだけ。
+   ========================================================= */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  /* 宇宙っぽい背景。星はradial-gradientを何枚も重ねて点を打つ */
+  background:
+    radial-gradient(1px 1px at 12% 18%, #fff8, transparent),
+    radial-gradient(1px 1px at 78% 12%, #fffa, transparent),
+    radial-gradient(1.5px 1.5px at 34% 72%, #fff9, transparent),
+    radial-gradient(1px 1px at 88% 64%, #fff7, transparent),
+    radial-gradient(1px 1px at 56% 28%, #fff6, transparent),
+    radial-gradient(1.5px 1.5px at 8% 88%, #fff8, transparent),
+    radial-gradient(1px 1px at 66% 92%, #fff6, transparent),
+    radial-gradient(1px 1px at 22% 44%, #fff5, transparent),
+    radial-gradient(1px 1px at 94% 36%, #fff7, transparent),
+    radial-gradient(ellipse at 50% 40%, #1b2440 0%, #090c18 70%);
+  color: #dfe6ff;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Meiryo", sans-serif;
+
+  /* スマホでドラッグしたときに画面がスクロール・ズームしないように */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.stage {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  cursor: grab;
+}
+
+.stage.dragging {
+  cursor: grabbing;
+}
+
+/* ---------------------------------------------------------
+   地球儀の大きさ。画面の幅と高さの小さいほうに合わせる
+   --------------------------------------------------------- */
+.globe-stand {
+  --size: min(78vw, 52vh, 460px);
+  position: relative;
+  width: var(--size);
+  /* 下に台座ぶんの余白を足す */
+  height: calc(var(--size) * 1.31);
+}
+
+/* ---------------------------------------------------------
+   地球本体
+   --------------------------------------------------------- */
+.globe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  overflow: hidden;
+  /* 海の色（帯のすき間から見えても違和感がないように） */
+  background: #1d5fa8;
+  z-index: 2;
+  /* 大気のぼんやりした光 */
+  box-shadow:
+    0 0 24px 4px #5fa8ff55,
+    0 0 70px 10px #3a7bd522;
+}
+
+/* 地軸の傾き。中の帯ごと23.4°傾ける */
+.tilt {
+  position: absolute;
+  inset: 0;
+  transform: rotate(23.4deg);
+  /* 中身をまとめて1枚の絵にしてから傾ける。
+     これがないと帯1本ずつのフチがぼやけて、細い線がたくさん出る */
+  will-change: transform;
+}
+
+/* 緯度ごとの帯。位置・大きさ・背景はJSで1本ずつ決める */
+.band {
+  position: absolute;
+  /* 地図は横にだけ繰り返す（1周したらまた最初から） */
+  background-repeat: repeat-x;
+  /* 回転量（--rot）＋柱の位置（--a）ぶん、地図の幅（--w）に掛けて背景をずらす。
+     回転の正体はこの1行だけ */
+  background-position-x: calc((var(--rot, 0) + var(--a, 0)) * var(--w) * -1);
+  /* ドット絵っぽさを残す */
+  image-rendering: pixelated;
+}
+
+/* 解像度「高」のときはなめらかに */
+.globe.smooth .band {
+  image-rendering: auto;
+}
+
+/* 光と影。光源は左上に固定。右下が夜っぽく暗くなる */
+.shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    /* ツヤ（左上のハイライト） */
+    radial-gradient(circle at 32% 28%, #ffffff55 0%, #ffffff10 18%, transparent 36%),
+    /* 球っぽさを出すための縁の暗がり */
+    radial-gradient(circle at 42% 40%, transparent 48%, #00081a99 78%, #000510ee 100%);
+  /* 縁を大気色でうっすら光らせる */
+  box-shadow: inset 0 0 18px 2px #8cc4ff44;
+}
+
+/* ---------------------------------------------------------
+   子午線リング（地球儀の金色の半円）
+   --------------------------------------------------------- */
+.meridian-ring {
+  position: absolute;
+  left: calc(var(--size) * -0.06);
+  top: calc(var(--size) * -0.06);
+  width: calc(var(--size) * 1.12);
+  height: calc(var(--size) * 1.12);
+  /* 形は JS が clip-path（多角形）で切り抜く。
+     角の数を解像度で変えるので、低だとカクカクの半円になる */
+  background: #c9a24a;
+  z-index: 1;
+}
+
+/* 台座の柱 */
+.pole {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--size) * 1.04);
+  width: calc(var(--size) * 0.05);
+  height: calc(var(--size) * 0.14);
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #7a5f26, #d8b45c 45%, #7a5f26);
+  z-index: 0;
+}
+
+/* 台座の土台 */
+.base {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--size) * 1.16);
+  width: calc(var(--size) * 0.46);
+  height: calc(var(--size) * 0.09);
+  transform: translateX(-50%);
+  border-radius: 50% / 60% 60% 40% 40%;
+  background: radial-gradient(ellipse at 50% 30%, #e2c06a, #8a6a28 70%);
+  box-shadow: 0 6px 14px #0009;
+}
+
+/* 地軸の留め具。ふだんは隠しておく */
+.axis-cap {
+  display: none;
+}
+
+/* =========================================================
+   解像度「低」：グラデーションなし、角ばった、ベタ塗りの世界
+   ========================================================= */
+
+/* 大気の光もなし */
+.level-low .globe {
+  box-shadow: none;
+}
+
+/* 光と影はグラデーションをやめて、ぼかさない影で「夜側」をベタっと塗るだけ */
+.level-low .shade {
+  background: none;
+  box-shadow: inset calc(var(--size) * -0.09) calc(var(--size) * -0.06) 0 #00103a88;
+}
+
+/* 柱：ただの四角 */
+.level-low .pole {
+  background: #b08a3a;
+}
+
+/* 土台：角丸なしの四角、影もベタ */
+.level-low .base {
+  width: calc(var(--size) * 0.44);
+  height: calc(var(--size) * 0.08);
+  border-radius: 0;
+  background: #c9a24a;
+  box-shadow: 0 calc(var(--size) * 0.025) 0 #6e5420;
+}
+
+/* =========================================================
+   解像度「高」：金属っぽい陰影、留め具、床の影までがんばる
+   ========================================================= */
+
+.level-high .meridian-ring {
+  /* 左上が明るく、右下が暗い。なめらかな金属の照り返し */
+  background: linear-gradient(150deg, #f8e3a0 0%, #d4ad52 35%, #a07a2a 65%, #6b4f18 100%);
+  filter: drop-shadow(0 1px 1px #0008);
+}
+
+/* 地軸の留め具。地球の中心から傾けた地軸の方向に押し出して、リングの太さの真ん中に置く。
+   地球の縁（半径0.5）より外に出しているので、少し浮いて見える */
+.level-high .axis-cap {
+  display: block;
+  position: absolute;
+  left: calc(var(--size) * 0.5);
+  top: calc(var(--size) * 0.5);
+  width: calc(var(--size) * 0.05);
+  height: calc(var(--size) * 0.05);
+  /* 自分の中心を、地球の中心に合わせる */
+  margin: calc(var(--size) * -0.025) 0 0 calc(var(--size) * -0.025);
+  border-radius: 50%;
+  /* 光は左上から（回転させても光の向きが変わらないよう、逆回転させた中身で描く） */
+  z-index: 3;
+}
+
+.level-high .axis-cap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform: rotate(-23.4deg); /* 親で傾けたぶんを戻して、ハイライトを常に左上に */
+  background: radial-gradient(circle at 34% 30%, #fff6d0 0%, #e2bf62 30%, #9c7629 70%, #5e4514 100%);
+  box-shadow: 0 1px 2px #000a;
+}
+
+/* 0.549 ＝ リングの太さの真ん中（外側0.56と内側0.538の間） */
+.level-high .axis-cap.north {
+  transform: rotate(23.4deg) translateY(calc(var(--size) * -0.549));
+}
+
+.level-high .axis-cap.south {
+  transform: rotate(23.4deg) translateY(calc(var(--size) * 0.549));
+}
+
+/* 柱：円柱っぽい横方向の陰影だけ */
+.level-high .pole {
+  width: calc(var(--size) * 0.045);
+  background: linear-gradient(90deg, #5e4514, #a9852f 22%, #f6e2a0 40%, #c9a24a 58%, #7a5a1c 85%, #5e4514);
+}
+
+/* 土台：ドーム状。上が丸く、下が平らな半楕円 */
+.level-high .base {
+  top: calc(var(--size) * 1.165);
+  width: calc(var(--size) * 0.4);
+  height: calc(var(--size) * 0.1);
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
+  background:
+    /* 左上のツヤ */
+    radial-gradient(ellipse 45% 70% at 36% 30%, #fff6d0cc, transparent 70%),
+    /* 球面っぽい明暗 */
+    radial-gradient(ellipse 80% 140% at 45% 100%, #d9b558, #9c7629 70%, #5e4514);
+  box-shadow: none;
+}
+
+/* ドームの下の、平たい板 */
+.level-high .base::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 125%;
+  height: calc(var(--size) * 0.028);
+  transform: translateX(-50%);
+  border-radius: calc(var(--size) * 0.01);
+  background: linear-gradient(#e9c86e, #a07a2a 60%, #5e4514);
+}
+
+/* 床に落ちる影 */
+.level-high .base::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + var(--size) * 0.02);
+  width: 150%;
+  height: calc(var(--size) * 0.04);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #000a, transparent 70%);
+  z-index: -1;
+}
+
+/* ---------------------------------------------------------
+   回転数とヒント
+   --------------------------------------------------------- */
+.counter {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+/* 回転数とリセットリンクをくっつけて置く箱 */
+.counter-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 回転数リセット。ボタンだけど見た目はテキストリンク */
+.reset-link {
+  padding: 2px 10px 6px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  opacity: 0.45;
+  cursor: pointer;
+}
+
+.reset-link:hover,
+.reset-link:focus-visible {
+  opacity: 0.8;
+}
+
+/* 「解像度」の見出しと切り替えボタンを縦に並べる箱（見出しが上）。
+   リセットリンクを押し間違えないよう、上に少し余白をとる */
+.level-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.level-label {
+  font-size: 13px;
+  opacity: 0.6;
+}
+
+/* 解像度の切り替えボタン（低・中・高） */
+.levels {
+  display: flex;
+  border: 1px solid #ffffff33;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.levels button {
+  min-width: 52px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.levels button.active {
+  background: #ffffff22;
+  opacity: 1;
+}

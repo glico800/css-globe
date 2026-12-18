@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- ピンチズームを封じる（ズームできない地球儀なので） -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>CSS地球儀</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="stage">
+    <!-- 地球儀ぜんたい（台座・子午線リングもふくむ） -->
+    <!-- level-low / level-mid / level-high のクラスで、台座やリングの描き方が変わる -->
+    <div class="globe-stand level-mid" id="stand">
+      <!-- 子午線リング（地球儀の半円の金具） -->
+      <div class="meridian-ring"></div>
+
+      <!-- 地球本体。--rot（0〜1）で回転量を表す -->
+      <div class="globe" id="globe">
+        <!-- 地軸の傾き（23.4°）だけ傾けた箱。中に帯（緯度ごとのスライス）を並べる -->
+        <div class="tilt" id="tilt"></div>
+        <!-- 光と影（傾けない。光源は固定なので） -->
+        <div class="shade"></div>
+      </div>
+
+      <!-- 台座 -->
+      <!-- 地軸の両端の留め具（高のときだけ見える） -->
+      <div class="axis-cap north"></div>
+      <div class="axis-cap south"></div>
+
+      <div class="pole"></div>
+      <div class="base"></div>
+    </div>
+
+    <!-- 回転数とリセットはひとまとめ -->
+    <div class="counter-group">
+      <p class="counter" id="counter">累計 0 回転</p>
+      <!-- 累計回転数のリセット（見た目はただのテキストリンク） -->
+      <button type="button" class="reset-link" id="reset">回転数をリセット</button>
+    </div>
+
+    <!-- 解像度の切り替え -->
+    <div class="level-group">
+      <span class="level-label" id="level-label">解像度</span>
+      <div class="levels" role="group" aria-labelledby="level-label">
+        <button type="button" data-level="low">低</button>
+        <button type="button" data-level="mid">中</button>
+        <button type="button" data-level="high">高</button>
+      </div>
+    </div>
+
+  </main>
+
+  <script src="map.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
